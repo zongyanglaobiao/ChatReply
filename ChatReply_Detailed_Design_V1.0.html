@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChatReply 详细设计方案 V1.0 · 技术审阅稿</title>
+  <style>
+    :root{--ink:#202828;--muted:#63706d;--accent:#176d57;--line:#dbe2df;--soft:#f3f6f5;--warn:#99631b}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:#fff;color:var(--ink);font:15px/1.85 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;letter-spacing:0}a{color:var(--accent);text-underline-offset:3px}header{border-top:7px solid var(--accent);border-bottom:1px solid var(--line);padding:46px max(28px,calc((100vw - 1330px)/2)) 32px;background:var(--soft)}header .eyebrow{font-size:13px;color:var(--accent);font-weight:700}h1{font-size:36px;line-height:1.35;margin:12px 0}header p{max-width:900px;margin:10px 0}.meta{display:flex;gap:24px;flex-wrap:wrap;font-size:13px;color:var(--muted)}.layout{max-width:1390px;margin:auto;display:grid;grid-template-columns:240px minmax(0,1fr);gap:44px;padding:32px 30px}nav{position:sticky;top:24px;max-height:calc(100vh - 48px);overflow:auto;font-size:13px}nav strong{display:block;margin-bottom:12px}nav a{display:block;padding:5px 0;color:var(--muted);text-decoration:none}nav a:hover{color:var(--accent)}main{min-width:0}section{padding:8px 0 34px;margin-bottom:22px;border-bottom:1px solid var(--line);scroll-margin-top:24px}h2{font-size:25px;line-height:1.45;margin:12px 0 22px}h3{font-size:18px;margin:27px 0 12px}h4{font-size:15px;margin:20px 0 8px}p{margin:10px 0}ul,ol{padding-left:23px}li{margin:6px 0}.note{border-left:4px solid var(--accent);padding:12px 18px;background:var(--soft);margin:20px 0}.pending{border-color:#bc842e;background:#fff9ee}.small{font-size:13px;color:var(--muted)}.table-wrap{overflow-x:auto;margin:16px 0}table{border-collapse:collapse;width:100%;font-size:13px;line-height:1.7}th,td{border:1px solid var(--line);padding:10px 12px;vertical-align:top;text-align:left;overflow-wrap:anywhere}th{background:var(--soft);font-weight:650}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.88em;overflow-wrap:anywhere}p code,td code,li code{background:#edf2ef;padding:2px 4px;border-radius:3px}pre{background:#f4f6f5;border:1px solid var(--line);padding:18px;overflow:auto;line-height:1.65;font-size:12px;tab-size:2}pre code{font-size:inherit;overflow-wrap:normal}.badge{font-size:12px;font-weight:700;color:var(--accent)}.warn{color:var(--warn)}details{margin:14px 0}summary{cursor:pointer;color:var(--accent);font-weight:600}.diagram{width:100%;height:auto;display:block;margin:16px 0;border:1px solid var(--line);background:#fafcfb}.diagram text{font-family:system-ui,"PingFang SC",sans-serif}.toolbar{margin-top:18px}button{font:inherit;padding:6px 14px;border:1px solid var(--line);background:#fff;cursor:pointer;border-radius:4px}footer{max-width:1080px;margin:0 auto;padding:24px 30px 50px;color:var(--muted);font-size:13px}
+    body{overflow-wrap:anywhere}
+    @media(max-width:900px){.layout{grid-template-columns:1fr;gap:12px;padding:20px}nav{position:static;max-height:none;columns:2;border-bottom:1px solid var(--line);padding-bottom:18px}nav strong{column-span:all}header{padding:28px 20px}h1{font-size:28px}h2{font-size:22px}.meta{gap:8px 20px}th,td{min-width:120px}.diagram{min-width:660px}.figure-wrap{overflow:auto}}
+    @media print{@page{size:A4;margin:18mm}body{font-size:10pt}header{padding:0 0 18px;background:white}h1{font-size:25pt}.layout{display:block;padding:0}nav,.toolbar{display:none}section{margin:0;padding:15px 0}h2,h3,h4{break-after:avoid}tr,pre,.note{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}.table-wrap{overflow:visible}table{font-size:8pt}a{color:inherit;text-decoration:none}.diagram{max-height:170mm}footer{padding:20px 0}}
+  </style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">ENGINEERING DESIGN / 技术审阅稿</div>
+  <h1>ChatReply 详细设计方案</h1>
+  <p>以 Next.js 全栈、SQLite 与 Docker Compose 实现多用户智能沟通平台。本文明确开发边界、数据契约、后台任务及验收路径，作为评审通过后的实施依据。</p>
+  <div class="meta"><span>版本 V1.0</span><span>2026-11-21</span><span>基线：PRD V1.0</span><span>状态：待技术总监评审</span></div>
+  <div class="toolbar"><button type="button" onclick="window.print()">打印 / 导出 PDF</button>　<a href="ChatReply_PRD_V1.0.html">查看产品需求文档</a></div>
+</header>
+<div class="layout">
+<nav aria-label="文档目录"><strong>审阅导航</strong>
+  <a href="#review">01 · 决策与审阅重点</a><a href="#architecture">02 · 总体架构与选型</a><a href="#modules">03 · 工程结构与模块职责</a><a href="#domain">04 · 领域规则与状态机</a><a href="#database">05 · 数据库详细设计</a><a href="#api">06 · API 契约</a><a href="#frontend">07 · 前端页面与交互</a><a href="#auth">08 · 认证、授权与密钥</a><a href="#ai">09 · OpenAI 协议与统一调用</a><a href="#context">10 · Prompt、上下文与隐私</a><a href="#memory">11 · 画像、记忆与摘要</a><a href="#files">12 · 文件、链接与导入</a><a href="#jobs">13 · 异步任务与一致性</a><a href="#deletion">14 · 删除与恢复治理</a><a href="#operations">15 · Docker、运维与迁移</a><a href="#parameters">16 · 参数与容量基线</a><a href="#tests">17 · 测试与验收追踪</a><a href="#delivery">18 · 实施顺序与交付门槛</a><a href="#references">19 · 官方依据与设计边界</a>
+</nav>
+<main>
+<section id="review">
+  <h2>01 / 决策与审阅重点</h2>
+  <p><strong>阅读顺序：</strong>先确认本节的架构与未决事项，再审阅第 05、09、10、13、14 节的数据与一致性设计，最后按第 17、18 节确认实施和验收范围。</p>
+  <div class="note"><strong>已确认：</strong>全栈使用 Next.js；Docker 部署；支持多个模型配置与兼容接口，优先调通 OpenAI 协议。PRD 中的多用户隔离、SQLite、7 天回收站、三条回复、画像确认、全量业务范围继续有效。本文没有把分阶段实现解释为缩减本期功能。</div>
+  <p>除上述确认项和 PRD 固定规则外，下文所有技术选型、算法、数值与保留期限均为<strong>建议设计</strong>，不是新增的已确认产品需求。文档评审通过后冻结版本；变更应记录理由、影响接口和补充测试。</p>
+  <div class="table-wrap"><table><thead><tr><th>编号 / 待拍板事项</th><th>建议与原因</th><th>替代方案与影响</th></tr></thead><tbody>
+  <tr><td>D01 · 部署与规模</td><td>单台 Linux、4 vCPU / 8 GiB、本地 SSD；100 注册用户、20 在线、4 个全局 AI 在途请求作为压测起点。便于验证 SQLite 和解析资源预算。</td><td>小型 NAS / 2 核 4 GiB 可降低并发；多节点部署需要先迁移服务端数据库和对象存储。实际硬件仍需确认。</td></tr>
+  <tr><td>D02 · OpenAI 协议范围</td><td>首期以 <code>POST /v1/chat/completions</code> 验收；配置中显式区分协议、URL 和能力，避免把“兼容”视为全功能一致。</td><td>Responses API 作为独立适配器后续接入；若首批模型只支持 Responses，则需在开发前提升其优先级。</td></tr>
+  <tr><td>D03 · 默认模型与费用</td><td>首个管理员通过 CLI 创建，并配置系统默认模型；普通用户可覆盖为自己的密钥。系统额度建议每用户每日 50 次前台生成，后台任务另设日预算。</td><td>全部 BYOK 可降低系统费用，但增加首次使用门槛。首批服务商、模型标识及实际配额需确认。</td></tr>
+  <tr><td>D04 · 外发隐私</td><td>首次启用外部模型时展示文本、画像、历史、图片发送选择；图片默认关闭。内部处理与外部发送分别控制，降低意外泄露。</td><td>全部默认开启更便捷但隐私风险较高；全部关闭则每次使用需先配置。建议采用首次明确选择。</td></tr>
+  <tr><td>D05 · 备份与审计</td><td>备份保留 14 天；AI 审计元数据 90 天，脱敏上下文快照 7 天。账号注销后实时数据立即清理，离线备份按保留期过期且恢复前强制应用墓碑。</td><td>更长保留便于排障但增加敏感数据存量；要求备份立即物理擦除则需专用备份和密钥销毁方案。</td></tr>
+  <tr><td>D06 · 检索与 OCR</td><td>首期确定性关键词检索；图片及扫描页按开关交给具备视觉能力的 OpenAI 兼容模型；无能力时明确提示手动粘贴。</td><td>向量检索、本地 OCR 可后续增加；会新增模型、部署和效果评估成本。不得把未接入 OCR 宣称为支持识别。</td></tr>
+  </tbody></table></div>
+  <p class="small">可先按建议完成基础工程与非外发业务；真实模型联调前确认 D02–D04，生产部署前确认 D01、D05。其他参数统一见第 16 节。</p>
+  <div class="note pending"><strong>范围澄清：</strong>“优先 OpenAI 协议”不等于取消 PRD 对常见官方服务商和本地模型的要求。本稿先定义 OpenAI 协议的详细实现；其他服务商若提供兼容端点，须分别做合同测试；若仅提供原生协议，后续适配器仍属于待排期需求，不能在未确认范围调整前宣布完整 PRD 已验收。Ollama 兼容端点也需独立联调。</div>
+</section>
+<section id="architecture">
+  <h2>02 / 总体架构与选型</h2>
+  <p>采用模块化单体：Next.js 同时提供页面与 HTTP API；同仓 TypeScript Worker 运行持久化任务。两者共享领域服务、契约和 SQLite 数据卷；只暴露反向代理入口。Worker 是同一应用的后台运行入口，不另建一套后端框架。</p>
+  <div class="figure-wrap"><svg class="diagram" viewBox="0 0 960 400" role="img" aria-labelledby="architecture-title"><title id="architecture-title">浏览器经反向代理访问 Next.js；Web 与 Worker 共享 SQLite 和文件存储；Worker 通过统一 AI 服务访问供应商</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#63706d"/></marker></defs><g fill="#fff" stroke="#b5c9c0" stroke-width="1.5"><rect x="30" y="45" width="180" height="65" rx="4"/><rect x="280" y="45" width="240" height="65" rx="4"/><rect x="600" y="45" width="320" height="65" rx="4"/><rect x="280" y="178" width="240" height="80" rx="4"/><rect x="600" y="178" width="320" height="80" rx="4"/><rect x="280" y="320" width="240" height="55" rx="4"/><rect x="600" y="320" width="320" height="55" rx="4"/></g><g stroke="#63706d" stroke-width="1.5" fill="none" marker-end="url(#arrow)"><path d="M210 77H280"/><path d="M520 77H600"/><path d="M680 110V178"/><path d="M600 218H520"/><path d="M400 258V320"/><path d="M760 258V320"/><path d="M650 110V143H400V178"/></g><g fill="#263c32" text-anchor="middle" font-size="17"><text x="120" y="85">浏览器 / React</text><text x="400" y="85">反向代理 / TLS</text><text x="760" y="73">Next.js App Router</text><text x="760" y="95" font-size="13">页面 · Route Handlers · 鉴权</text><text x="400" y="211">SQLite / 本地文件卷</text><text x="400" y="234" font-size="13">业务数据 · jobs · 审计 · 上传</text><text x="760" y="209">TypeScript Worker</text><text x="760" y="233" font-size="13">统一 AI 服务 · 解析 · 清理 · 调度</text><text x="400" y="354">独立备份与删除墓碑卷</text><text x="760" y="354">OpenAI 兼容端点 / 本地模型</text></g></svg></div>
+  <div class="table-wrap"><table><thead><tr><th>层</th><th>建议技术</th><th>选择理由与约束</th></tr></thead><tbody>
+  <tr><td>Web / API</td><td>Next.js App Router + TypeScript strict；Node.js runtime</td><td>单仓共享契约；数据库、文件与密码哈希均在服务端。不得使用静态导出或 Edge runtime 承载这些接口。</td></tr>
+  <tr><td>UI</td><td>React、Tailwind CSS、Radix 基础组件、React Hook Form + Zod</td><td>优先可访问控件与表单一致性；复杂会话状态置于页面局部，不引入全局状态框架作为默认依赖。</td></tr>
+  <tr><td>客户端数据</td><td>TanStack Query + fetch；GET 轮询任务</td><td>统一失效刷新和重试；服务端鉴权后的页面初始数据与客户端查询使用同一 DTO，不下发密钥字段。</td></tr>
+  <tr><td>数据库</td><td>Drizzle ORM + better-sqlite3；版本化 SQL 迁移</td><td>事务和 SQL 边界清晰。同步查询须有索引与上限；大解析进入 Worker 子进程。迁移 PostgreSQL / MySQL 需重写方言和迁移脚本，并非仅修改连接串。</td></tr>
+  <tr><td>任务</td><td>SQLite jobs 表 + 独立 Worker</td><td>业务变更与入队同事务；首期减少 Redis 依赖。任务 claim/lease/fencing 规则见第 13 节。</td></tr>
+  <tr><td>AI</td><td>OpenAI JavaScript SDK 封装单一 Chat Completions 适配器</td><td>设置明确 baseURL；统一服务掌控重试，关闭 SDK 隐式重试。兼容端点差异通过能力元数据处理。</td></tr>
+  <tr><td>测试 / 工程</td><td>pnpm、Vitest、Playwright、ESLint、tsc</td><td>单元、数据库集成、端到端分层验证。具体兼容版本在 P0 锁定到 lockfile 和镜像 digest，不使用 latest 浮动部署。</td></tr>
+  </tbody></table></div>
+  <p>首期不使用 Redis、向量数据库、微服务、通用 Agent 编排框架。所谓 Agent 是可审计的提取、检索与压缩工作流，不赋予模型任意工具执行、网络访问或数据库写入权限。</p>
+  <p class="small">官方依据：Next.js 支持 Node.js / Docker 自托管；SQLite WAL 要求同主机且单写入者。采用本地卷及短事务，禁止把数据库放到 NFS 或多个主机共享卷。参见 [R1]–[R4]。</p>
+</section>
+<section id="modules">
+  <h2>03 / 工程结构与模块职责</h2>
+  <pre><code>src/
+  app/
+    (auth)/login/ register/
+    (workspace)/conversations/ profiles/ memories/ materials/ settings/ audit/
+    admin/                         # 独立管理员入口
+    api/v1/                        # Route Handlers，只做协议、认证与调服务
+  components/                      # 通用表单、分页、差异、Token 展示
+  contracts/                       # Zod 请求/响应、枚举、错误码
+  server/
+    auth/                          # 令牌、会话、CSRF、权限上下文
+    db/                            # schema、迁移、连接及事务
+    modules/                       # 账号、会话、画像、记忆、资料、生成、审计
+    ai/                            # adapter、router、context、privacy、tokenizer
+    jobs/                          # queue、handlers、scheduler、lease
+    storage/                       # 文件落盘、下载、备份 manifest
+    security/                      # 密钥、出站 URL、脱敏
+  worker/main.ts                   # 不依赖 Next.js 请求上下文
+scripts/                           # migrate、bootstrap-admin、backup、restore
+tests/{unit,integration,e2e,fixtures}/
+drizzle/                           # 已审阅的迁移 SQL
+Dockerfile / compose.yaml / .env.example</code></pre>
+  <p>依赖方向为 UI → API → 领域 Service → Repository / AI Gateway / Storage。Repository 的私有资源方法必须接受 <code>ActorContext {userId, sessionId, role}</code>；禁止以裸资源 ID 查询后返回。Worker 从任务取得 userId，但仍重新加载用户状态与资源归属。</p>
+  <p>接口层与 Worker 调用同一领域服务；生成器不直接查任意表，ContextBuilder 不直接请求供应商。以 <code>server-only</code> 限制服务端导入；客户端只允许引用 contracts 中的非秘密类型。页面导航隐藏不是授权措施。</p>
+  <p>认证数据及私有接口明确 <code>Cache-Control: private, no-store</code>；不进入公共 Next.js 数据缓存。服务端初始页面与 API 都调用授权函数。静态资源可缓存；用户缓存只在浏览器内，退出时清空。禁止把 API Key 放入 <code>NEXT_PUBLIC_*</code>。</p>
+</section>
+<section id="domain">
+  <h2>04 / 领域规则与状态机</h2>
+  <div class="table-wrap"><table><thead><tr><th>对象</th><th>状态 / 转移</th><th>不变量与并发规则</th></tr></thead><tbody>
+  <tr><td>账号</td><td>active → deleting → purged</td><td>deleting 立即拒绝访问；清理失败不恢复账号。purged 仅保留不可反推邮箱的清理凭据。</td></tr>
+  <tr><td>会话</td><td>active ↔ archived；两者 → trashed；trashed → active；到期 → purged</td><td>只有 active 占用规范化名称；归档可阅读、导出查看，不允许生成，需先恢复。恢复名称冲突返回 409 并要求新名称。trash_restore 不自动覆盖同名。</td></tr>
+  <tr><td>画像草稿</td><td>pending → confirmed / rejected / stale</td><td>baseVersion 必须等于当前画像版本；冲突返回 409，重新展示差异。人工确认与正式新版本写入同事务。</td></tr>
+  <tr><td>记忆</td><td>pending / active / conflicted / stale / deleted；另有 important、locked</td><td>推断未经确认不能成为事实。锁定禁止自动替换、清理、失效；来源变化只挂警告并请求人工处理。</td></tr>
+  <tr><td>摘要</td><td>draft → active → superseded / invalid</td><td>只有来源 revision 校验通过才能激活。手动 draft 确认才生效；覆盖范围互不重叠。</td></tr>
+  <tr><td>生成</td><td>queued → running → succeeded / failed / cancelled / interrupted</td><td>succeeded 智能回复必须恰好 3 条通过校验的候选。中途失败不把半段输出当成最终回复。</td></tr>
+  <tr><td>资料</td><td>uploaded → parsing → ready / failed；任意 → deleting → deleted</td><td>上传、解析、画像分析、聊天导入独立；解析完成不等于自动导入。</td></tr>
+  </tbody></table></div>
+  <h3>4.1 消息类型与事实边界</h3>
+  <p><code>channel=assistant_chat | external_history</code>，<code>speaker=self | counterpart | assistant | unknown</code>。普通 AI 对话中的助手建议不能进入真实对象历史；智能回复输入保存为 generation.input，只有用户确认导入或标记实际发送时才生成真实历史记录。</p>
+  <p>copy 只记录操作；select 只记录候选选择；regenerate 和 modify 创建新的 generation，保留 parentId / rootId；continue 创建 assistant_chat 消息并引用原 generation。mark-sent 独立保存用户声明的实际发送内容，可与某条候选关联，允许和候选原文不同，界面说明这不是外部平台回执。</p>
+  <h3>4.2 命名、排序与版本</h3>
+  <p>会话名建议 1–80 字符；trim、NFKC、大小写折叠得到 nameKey，保留原始显示名。消息时间保存 UTC 毫秒，同时保留来源时区与未知时间标记；未知时间不得虚构真实日期。内部递增 seq 用于稳定游标和来源范围，显示可按 occurredAt + seq 排序。编辑采用 revision 乐观锁，避免多标签页静默覆盖。</p>
+  <h3>4.3 共享画像的生命周期</h3>
+  <p>一个会话最多关联一个对象画像；一个对象画像可被多个同用户会话引用。关联变更不移动历史消息。删除会话仅删除关联和会话专属数据；共享对象画像、对象级记忆保留。未被引用画像进入用户可见“未关联”列表，由用户单独删除；不自动猜测它已无价值。</p>
+</section>
+<section id="database">
+  <h2>05 / 数据库详细设计</h2>
+  <p>通用规则：ID 使用服务端 UUID；时间 INTEGER（UTC ms）；枚举 TEXT + CHECK；布尔 INTEGER 0/1；金额/Token 用整数。JSON 为经过 Zod 校验的文本且含 schemaVersion。所有可变实体具有 revision；历史版本不可覆盖。私有表具有 user_id NOT NULL，系统共享配置采用独立 scope 与 owner 检查，不允许空 user_id 意外表示共享。</p>
+  <p>每个连接启用 <code>foreign_keys=ON</code>、<code>busy_timeout=5000</code>；初始化 WAL；持久性建议 <code>synchronous=FULL</code>。实际驱动内置 SQLite 版本在 P0 核对安全修复。所有网络调用和文件解析位于事务外，事务只包短读写。更新后依赖任务与业务变更同事务入 jobs。</p>
+  <h3>5.1 表与核心字段字典</h3>
+  <p class="small">下表为实施必需字段；除纯关联表外，默认含 id / created_at / updated_at。FK 为外键，UQ 为唯一约束。具体迁移 SQL 在 P0/P1 从此字典生成并评审。</p>
+  <div class="table-wrap"><table><thead><tr><th>表</th><th>关键字段</th><th>约束 / 主要索引</th></tr></thead><tbody>
+  <tr><td>users</td><td>email, email_key, password_hash, role, status, privacy_revision, deletion_requested_at</td><td>UQ email_key；role=user/admin；状态索引。</td></tr>
+  <tr><td>auth_sessions / refresh_tokens</td><td>user_id, device_label, ua_hash, last_seen_at, expires_at, revoked_at；session_id, token_hash, family_id, consumed_at, replaced_by</td><td>token_hash UQ；用户/撤销索引；不存明文令牌；refresh 单次消费。</td></tr>
+  <tr><td>user_preferences</td><td>user_id, privacy_json, context_json, upload_limits_json, priority_order_json, revision</td><td>user_id PK/FK；规则 schema 校验。</td></tr>
+  <tr><td>conversations</td><td>user_id, name, name_key, status, object_profile_id?, next_seq, content_revision, trashed_at?, purge_at?, revision</td><td>UQ(user_id,id) 支持复合 FK；索引(user_id,status,updated_at,id)。</td></tr>
+  <tr><td>active_conversation_names</td><td>user_id, name_key, conversation_id</td><td>PK(user_id,name_key)，UQ conversation_id；仅 active 持有，归档/删除时同事务释放，恢复时同事务抢占。</td></tr>
+  <tr><td>messages / message_versions</td><td>user_id, conversation_id, seq, channel, speaker, content, occurred_at?, source_timezone?, important, revision, source_id?, deleted_at?；message_id, revision, content</td><td>UQ(conversation_id,seq)；(user_id,conversation_id,seq)；复合 FK 保证与会话同 owner。</td></tr>
+  <tr><td>profiles / profile_versions</td><td>user_id, kind=self/object, name, current_version, revision；profile_id, version, dimensions_json, accepted_by, draft_id?</td><td>用户 self 唯一由 self_profile_links(user_id PK,profile_id UQ) 实现；UQ(profile_id,version)。</td></tr>
+  <tr><td>profile_drafts / relationship_history</td><td>user_id, profile_id, base_version, proposed_json, status, source_revision_hash；profile_id, old_state, new_state, confirmed_at, source_id?</td><td>维度项含 value、fact_kind、confirmation、evidenceIds、enabled；关系变化只由确认服务提交。</td></tr>
+  <tr><td>memory_categories / memories</td><td>user_id, category_key,label；scope=conversation/object/user, scope_id, category_id, subject_key, predicate_key, content, fact_kind, confirmation, confidence?, important, locked, status, version, last_used_at?</td><td>明确 scope FK 由三类可空 FK + CHECK 恰好一个实现；scope 不使用无约束任意字符串引用。索引(user_id,scope,status)。</td></tr>
+  <tr><td>memory_versions / memory_proposals</td><td>user_id, memory_id, version, snapshot_json, change_reason, actor_type；base_version, proposed_json, conflict_type,status</td><td>UQ(memory_id,version)；locked 更新条件在 SQL/事务内复核。</td></tr>
+  <tr><td>sources / evidence_links</td><td>user_id, kind, file_id?, message_id?, url?, captured_at, status, revision；source_id, profile_version_id? / memory_version_id? / draft_id?, locator_json, excerpt, source_revision</td><td>source 与目标复合 FK 同 owner；目标 CHECK 恰好一种；网页标题、页码、单元格/消息 ID 为 locator。</td></tr>
+  <tr><td>files / parse_results</td><td>user_id, display_name, storage_key, mime, bytes, sha256, status；file_id, parser_key, parser_version, config_hash, result_key, status, force_nonce</td><td>(user_id,sha256,bytes) 非唯一去重索引；解析自然键唯一，强制重解析用新 nonce；跨用户不复用。</td></tr>
+  <tr><td>import_batches / import_items</td><td>user_id, conversation_id, parse_result_id, mapping_json, timezone, status, revision；batch_id, row_index, fingerprint, message_id?, decision</td><td>UQ(batch_id,row_index)；最终确认冻结映射和 revision，批次状态控制可见性。</td></tr>
+  <tr><td>summaries / summary_sources</td><td>user_id, conversation_id, status, version, content, parent_summary_ids_json, source_revision_hash, token_estimate；summary_id,message_id,message_revision</td><td>索引(user_id,conversation_id,status)；来源精确映射，不仅存最小/最大 ID。</td></tr>
+  <tr><td>model_providers / model_instances</td><td>scope, user_id?, protocol, base_url, encrypted_key, key_version, egress_policy, enabled；provider_id, model_key, context_window, capabilities_json, default_params_json</td><td>scope=system 时 user_id 空；personal 时必须有值；服务端过滤 DTO；密钥密文不参与列表。</td></tr>
+  <tr><td>model_routes / prompt_bindings</td><td>scope, user_id?, conversation_id?, feature, primary_model_id, fallback_ids_json；feature, template_id, pinned_version?</td><td>自然键(scope,owner,conversation,feature)由无 NULL 的 scope_key 实现 UQ；引用必须属于本人或系统。</td></tr>
+  <tr><td>prompt_templates / prompt_versions</td><td>scope, user_id?, feature,name,current_version,deleted_at?；template_id,version,body,variables_json,schema_version</td><td>UQ(template_id,version)；已引用版本不可变，删除模板不删除审计所需版本标识。</td></tr>
+  <tr><td>generations / reply_candidates</td><td>user_id,conversation_id,kind,input_json,parent_id?,root_id,status,revision,result_text?,error_code?,context_hash；generation_id,ordinal,text,strategy</td><td>UQ(generation_id,ordinal)，ordinal 1–3；服务层同事务写恰好三条后置 succeeded。</td></tr>
+  <tr><td>generation_actions / sent_marks</td><td>user_id,generation_id,candidate_id?,action,metadata_json；conversation_id,generation_id?,candidate_id?,content,sent_at?,message_id</td><td>候选必须属于该 generation；mark-sent 与生成 external_history 消息同事务，幂等键去重。</td></tr>
+  <tr><td>ai_calls / ai_attempts / context_snapshots</td><td>user_id,feature,generation_id?,job_id?,template_version,context_manifest_json,status；call_id,attempt_no,provider_id,model_key,latency_ms,input_tokens?,output_tokens?,estimated_tokens,error_code；call_id,encrypted_redacted_payload,expires_at</td><td>UQ(call_id,attempt_no)；索引(user_id,created_at,id)；记录实际发送的脱敏上下文及来源版本。</td></tr>
+  <tr><td>jobs / job_events</td><td>user_id?,kind,payload_ref,idempotency_key,status,attempts,run_after,lease_owner,lease_until,fence,heartbeat_at,error_code；job_id,event_type,created_at</td><td>UQ(kind,idempotency_key)；索引(status,run_after,priority,id)；系统任务须 kind 白名单，不能随意绕过 owner。</td></tr>
+  <tr><td>idempotency_records / rate_buckets</td><td>user_id,route,key,request_hash,response_ref,expires_at；bucket_key,window_start,count</td><td>PK(user_id,route,key)；同 key 不同 payload 返回 409；限流短期记录定时清理。</td></tr>
+  <tr><td>cleanup_requests / system_settings</td><td>user_id?,request_id,phase,status,manifest_key,retry_at,completed_at；key,value_json,revision</td><td>注销最终凭据不保留邮箱；系统配置操作留管理员审计，但不记录秘密。</td></tr>
+  </tbody></table></div>
+  <h3>5.2 关系与事务约束</h3>
+  <pre><code>users 1 ── N conversations 1 ── N messages
+users 1 ── 1 self_profile_links ── profiles(kind=self)
+conversations N ── 0..1 profiles(kind=object) 1 ── N profile_versions
+profiles / conversations / users ── memories 1 ── N memory_versions
+sources 1 ── N evidence_links ── profile_versions / memory_versions / drafts
+conversations 1 ── N generations 1 ── 3 reply_candidates (reply succeeded)
+generations / jobs ── ai_calls 1 ── N ai_attempts
+files 1 ── N parse_results 1 ── N import_batches ── messages</code></pre>
+  <p>复合外键示例：messages(user_id,conversation_id) → conversations(user_id,id)。profiles、generations、files 等被引用表提供 UQ(user_id,id)；禁止仅靠业务代码保证跨资源归属。</p>
+  <p>关键事务：注册同时创建 self profile；会话状态与名称占用；画像确认与版本/来源/关系历史；记忆 CAS 更新与版本；生成结果与候选及完成状态；导入提交与可见标记；账号封禁与撤销会话及清理入队。数据库锁冲突进行有限短退避，不对整个外部模型调用重放。</p>
+  <h3>5.3 分页、体积与迁移</h3>
+  <p>列表采用游标 (createdAt,id)，消息用 seq；默认 30、最多 100，不使用无界全量响应。原始解析结果、长文件内容置于鉴权文件卷；数据库保存索引和引用。所有 JSON schema 带版本，读旧写新；迁移保留原值并检查失败记录。迁往 PostgreSQL / MySQL 时单独转换 JSON/时间/布尔类型，重建唯一约束、检索索引与任务锁，校验行数、FK、内容哈希并运行双用户隔离测试。</p>
+</section>
+<section id="api">
+  <h2>06 / API 契约</h2>
+  <p>统一前缀 <code>/api/v1</code>，JSON UTF-8；文件上传 multipart。成功响应 <code>{data,meta:{requestId,nextCursor?}}</code>；错误 <code>{error:{code,message,fieldErrors?,retryable},requestId}</code>。创建返回 201，异步返回 202 + jobId + resourceId，删除接受返回 202，完成的同步删除返回 204。</p>
+  <p>写操作校验 Origin + CSRF；可重试 POST 必须传 <code>Idempotency-Key</code>（用户域内 24h）。可变资源 PATCH/确认必须传 <code>If-Match: "revision"</code>；缺失返回 428、旧版本返回 409。客户端不可提交可信 userId。所有日期采用 ISO 8601 UTC，未知值返回 null。</p>
+  <div class="table-wrap"><table><thead><tr><th>模块</th><th>方法 / 路径</th><th>输入与输出重点</th></tr></thead><tbody>
+  <tr><td>认证</td><td>POST /auth/register, /login, /refresh, /logout；GET /auth/me, /auth/sessions；DELETE /auth/sessions/:id</td><td>邮箱/密码；Cookie 发令牌，响应不含 refresh；设备只展示脱敏信息。</td></tr>
+  <tr><td>账号</td><td>DELETE /account；GET /account/deletion-status</td><td>{password,confirmation:"DELETE"} → 清理回执；后者仅使用独立短期回执秘密查枚举状态，不恢复账号访问。</td></tr>
+  <tr><td>会话</td><td>GET/POST /conversations；GET/PATCH/DELETE /conversations/:id；POST /:id/archive, /:id/restore</td><td>name；state 过滤；restore 可带 newName；DELETE 进入 7 天回收站。</td></tr>
+  <tr><td>消息</td><td>GET/POST /conversations/:id/messages；PATCH/DELETE /messages/:id</td><td>channel,speaker,content,occurredAt,important；手工外部历史与 AI 对话分开操作。</td></tr>
+  <tr><td>生成</td><td>POST /conversations/:id/generations；GET /generations/:id；POST /generations/:id/actions, /cancel</td><td>kind=chat/reply；reply targetMessage 必填；actions 中 regenerate/modify 返回新 ID，continue 返回普通对话资源。</td></tr>
+  <tr><td>实际发送</td><td>POST /conversations/:id/sent-marks；GET /generations/:id/chain</td><td>content、candidateId?、sentAt?；返回真实历史 messageId；chain 分页。</td></tr>
+  <tr><td>画像</td><td>GET/PATCH /profiles/self；GET/POST /profiles/objects；GET/PATCH/DELETE /profiles/:id；PUT /conversations/:id/object-profile</td><td>dimensions 经过字段级校验；删除对象画像先解除关联并显式说明影响。</td></tr>
+  <tr><td>画像草稿</td><td>POST /profiles/:id/analyze, /interview；GET /profile-drafts/:id；PATCH /profile-drafts/:id；POST /:id/confirm, /:id/reject；GET /profiles/:id/versions, /relationships</td><td>sourceIds/baseVersion；访谈只更新草稿，确认前不影响正式画像。</td></tr>
+  <tr><td>记忆</td><td>GET/POST /memories；PATCH/DELETE /memories/:id；GET /:id/versions；POST /memory-proposals/:id/confirm, /reject；GET/POST/PATCH/DELETE /memory-categories[/:id]</td><td>scope、category、factKind、important、locked；分类删除需替代分类或阻止删除。</td></tr>
+  <tr><td>上下文</td><td>POST /conversations/:id/context-preview；POST /conversations/:id/summaries；GET /summaries/:id；POST /summaries/:id/confirm；GET /conversations/:id/summaries</td><td>与真实生成同 ContextBuilder；返回 token 分项、来源、排除理由；预览只估算，不偷偷调用外部模型。</td></tr>
+  <tr><td>资料</td><td>POST /files；GET /files, /files/:id, /files/:id/download；DELETE /files/:id；POST /files/:id/parse；GET /parse-results/:id</td><td>用途不等于执行动作；force=true 建新解析版本；下载后端鉴权。</td></tr>
+  <tr><td>链接 / 导入</td><td>POST /sources/url, /sources/text；POST /imports；GET/PATCH /imports/:id；POST /imports/:id/confirm, /cancel</td><td>URL/text；导入需 conversationId、parseResultId、senderMapping、timezone、重复项决策。</td></tr>
+  <tr><td>模型</td><td>GET/POST /model-providers；PATCH/DELETE /model-providers/:id；POST /:id/probe；GET/POST/PATCH/DELETE /models[/:id]；GET/PUT /model-routes</td><td>API Key 只接受写入；返回 configured、last4、keyVersion；probe 明确可能计费。</td></tr>
+  <tr><td>Prompt</td><td>GET/POST /templates；GET/PATCH/DELETE /templates/:id；GET /:id/versions；POST /:id/preview, /:id/copy；GET/PUT /prompt-bindings</td><td>preview 只插值和校验；保存产生新版本；系统模板普通用户只读，可复制成个人模板。</td></tr>
+  <tr><td>偏好与审计</td><td>GET/PATCH /preferences；GET /ai-calls, /ai-calls/:id；GET /jobs/:id；POST /jobs/:id/retry</td><td>仅本人；失败任务可恢复的白名单才可手工重试；过期上下文返回 metadata + expired。</td></tr>
+  <tr><td>管理员 / 运维</td><td>/admin/settings, /admin/model-providers, /admin/models, /admin/templates；GET /health/live, /health/ready</td><td>管理员同形 CRUD，额外角色校验；健康检查外部响应不含路径/秘密，内部指标不公开。</td></tr>
+  </tbody></table></div>
+  <h3>6.1 智能回复完整契约示例</h3>
+  <pre><code>POST /api/v1/conversations/{id}/generations
+Idempotency-Key: client-generated-uuid
+{
+  "kind": "reply",
+  "targetMessage": "周末有空一起吃饭吗？",
+  "userIntent": "愿意，但需要确认时间",
+  "additionalContext": "",
+  "style": "natural",
+  "constraints": {"maxChars": 80, "humor": 1, "initiative": 2},
+  "modelId": null, "templateId": null,
+  "context": {"useSelfProfile": true, "useObjectProfile": true,
+              "useMemory": true, "useHistory": true}
+}
+202 {"data":{"generationId":"uuid","jobId":"uuid","status":"queued"},
+     "meta":{"requestId":"uuid"}}
+
+GET /api/v1/generations/{id}
+200 {"data":{"id":"uuid","kind":"reply","status":"succeeded",
+  "candidates":[
+    {"id":"c1","ordinal":1,"text":"好呀，你周末哪天方便？","strategy":"表达意愿并确认时间"},
+    {"id":"c2","ordinal":2,"text":"可以呀！时间定了吗，我看看安排。","strategy":"积极回应，保留安排空间"},
+    {"id":"c3","ordinal":3,"text":"想去，周六还是周日？","strategy":"简洁回应并给出明确选项"}],
+  "actualModelId":"uuid","callId":"uuid","revision":2},
+  "meta":{"requestId":"uuid"}}</code></pre>
+  <p>targetMessage 建议最多 8,000 字符，additionalContext 16,000，意图 2,000；最终还受 Token 预算约束。风格与情绪使用服务端枚举，自定义约束为最长 2,000 字文本。数字控件 0–3，长度 1–500 字；无法满足长度时模型结果校验失败而非静默截断。</p>
+  <h3>6.2 错误码与客户端行为</h3>
+  <p>400 VALIDATION_ERROR；401 AUTH_REQUIRED/SESSION_REVOKED；403 FEATURE_DISABLED；404 RESOURCE_NOT_FOUND（包括他人资源）；409 NAME_CONFLICT/REVISION_CONFLICT/IDEMPOTENCY_CONFLICT；413 FILE_TOO_LARGE；415 UNSUPPORTED_MEDIA；422 MODEL_CAPABILITY_MISSING/CONTEXT_TOO_LARGE；429 RATE_LIMITED/QUOTA_EXCEEDED（Retry-After）；502 AI_UPSTREAM_ERROR；503 QUEUE_UNAVAILABLE/DB_BUSY。错误 message 面向用户，内部 cause 只记分类，禁止回传供应商原始含密钥错误。</p>
+</section>
+<section id="frontend">
+  <h2>07 / 前端页面与交互</h2>
+  <div class="table-wrap"><table><thead><tr><th>页面</th><th>布局与操作</th><th>必须覆盖的状态</th></tr></thead><tbody>
+  <tr><td>登录 / 注册</td><td>邮箱密码、字段校验；说明暂不支持找回；登录后回原目标页。</td><td>处理中、重复邮箱、错误凭证、限流；不泄露账号是否存在的登录错误。</td></tr>
+  <tr><td>会话工作台</td><td>左侧列表/归档/回收站，中间普通对话与智能回复双入口，右侧对象画像与上下文抽屉。</td><td>无会话引导、列表分页、生成排队/运行/失败/取消、恢复重名对话框。</td></tr>
+  <tr><td>智能回复</td><td>对方消息、意图、风格、约束；三条候选与策略；copy/select/modify/regenerate/continue；独立“标记实际发送”。</td><td>不提供直接编辑候选；modify 打开约束表单；候选历史链可回看；显示最终模型及备用切换提示。</td></tr>
+  <tr><td>画像 / 记忆</td><td>维度开关、事实/推断标签、来源定位、版本差异；草稿逐项选择；锁定/重要操作；关系历史时间线。</td><td>并发版本冲突、证据删除、待确认、锁定冲突；AI 访谈与正式保存分离。</td></tr>
+  <tr><td>资料中心</td><td>文件/链接/粘贴入口；用途选择；解析状态；聊天预览含数量、时间区间、发送者映射与异常行。</td><td>重复文件复用或重解析、上传进度、无法 OCR、导入重复项、解析失败重试。</td></tr>
+  <tr><td>模型 / Prompt / 隐私</td><td>供应商和模型分层；功能路由、备用模型；模板变量预览、版本；数据外发与维度使用设置。</td><td>未配置模型、密钥仅可替换、能力不匹配、默认配置不可编辑但可复制。</td></tr>
+  <tr><td>调用审计 / 账号</td><td>调用耗时/Token/来源/脱敏/尝试链；设备列表；注销二次确认及清理回执。</td><td>usage 未提供显示未知，不填 0；上下文快照已过期；清理失败保持不可访问。</td></tr>
+  </tbody></table></div>
+  <p>状态管理：服务端数据由查询缓存管理；输入草稿保存在当前标签页内存，避免敏感文本写入 localStorage。切换页面前提示未提交输入。任务每 1 秒轮询，等待超过 30 秒降至 3 秒，页面隐藏降至 10 秒；终态停止，恢复可见立即查询。GET 不产生新的模型调用。</p>
+  <p>普通对话可接收 Worker 节流写入的 partial_text 并标明“生成中”；智能回复在三条结构校验通过后一次展示。首期不要求 SSE，避免多进程事件总线；供应商流式能力仍在适配器验证。断网重连通过 generationId 恢复，不再次 POST。</p>
+  <p>Token 用分段条展示输入组成、输出预留和剩余；区分 estimate 与 actual。上下文抽屉展示“已使用/已排除及原因”，可定位来源。移动端侧栏改抽屉，表格独立横向滚动；键盘可访问弹窗、焦点返回、表单 label 和错误关联；AI/Markdown 关闭原始 HTML，链接使用安全协议白名单。</p>
+</section>
+<section id="auth">
+  <h2>08 / 认证、授权与密钥</h2>
+  <h3>8.1 令牌与设备撤销</h3>
+  <p>建议 Access JWT 10 分钟、Refresh 随机 256 bit 不透明令牌 30 天绝对期限。两者均使用 Secure / HttpOnly / SameSite=Lax Cookie；access Path=/，refresh Path=/api/v1/auth；生产强制 HTTPS。Access 只含 sub、sid、iat、exp、issuer/audience，不将用户角色视为永久可信声明。</p>
+  <p>每个受保护请求查询 session 未撤销且 user.status=active；因此设备撤销和账号注销立即生效，不等待 JWT 到期。刷新以事务 compare-and-set 消费旧 token hash，发新 token 并关联同 family。旧令牌重用撤销该 family。客户端使用 Web Locks/BroadcastChannel 协调多标签刷新；竞争导致 401 时停止自动刷新并重新登录，不无限重试。</p>
+  <p>密码建议 Argon2id，起点 memory=64 MiB、iterations=3、parallelism=1，P0 在目标容器压测至约 200–500ms，并限制并发哈希。长度 12–128，允许 Unicode/空格，不截断。注册邮箱 trim + lowercase，原值显示，UQ 防竞态；不对邮箱做供应商特定去点规则。</p>
+  <h3>8.2 授权与 CSRF</h3>
+  <p>鉴权函数返回服务端 ActorContext。每个访问含下载、任务、调用审计、导入来源、模型引用均验证本人或显式系统配置；他人 ID 返回 404。管理员只能管理系统配置，普通应用权限不提供查看私人数据/Key 的能力；具有宿主机和解密密钥权限的运维仍在基础设施信任边界内，不能宣称对运维绝对不可见。</p>
+  <p>所有变更请求验证配置的精确 Origin，禁用跨域凭证通配；CSRF 双提交令牌绑定 session，客户端放 X-CSRF-Token；登录注册也执行 Origin 检查和速率限制。服务端组件不能依靠客户端判断代替鉴权；接口对输入执行 Zod strict，拒绝未声明字段。</p>
+  <h3>8.3 密钥与日志</h3>
+  <p>API Key 使用 AES-256-GCM：独立随机 nonce，密文/tag/keyVersion，AAD 绑定 providerId + owner + scope。主密钥从 Docker secrets 文件读取，不存 DB、不进 Git；轮换先允许旧 keyVersion 解密，再后台重加密，验证完成后移除旧密钥。加密密钥须单独加密备份，否则数据库恢复后无法调用模型。</p>
+  <p>日志只包含 requestId、jobId、匿名 owner 标识、耗时、错误分类、Token 计数；禁止正文、Cookie、Authorization、API Key 和完整 URL query。用户可见上下文快照在脱敏后加密落库，按授权读取。管理员初始化使用 CLI 显式指定邮箱，禁止“首个注册者自动成为管理员”。</p>
+</section>
+<section id="ai">
+  <h2>09 / OpenAI 协议与统一调用</h2>
+  <h3>9.1 协议范围与能力契约</h3>
+  <p>首期实现 <code>protocol=openai_chat_completions</code>：baseURL 明确包含兼容 API 前缀（例如 /v1），统一拼接 chat/completions，禁止重复 /v1。模型列表发现为可选；用户可手动填写 modelKey。Responses API 和官方非兼容协议保留接口边界，但不把它们标为首期已调通。</p>
+  <pre><code>interface ModelCapabilities {
+  stream: boolean;
+  structuredOutput: 'json_schema' | 'json_object' | 'none';
+  vision: boolean;
+  usage: boolean;
+  systemRole: 'system' | 'developer';
+  outputLimitParam: 'max_tokens' | 'max_completion_tokens';
+  supportsTemperature: boolean;
+  contextWindow: number;
+}
+interface AiRequest {
+  feature: 'chat' | 'reply' | 'profile' | 'memory' | 'summary' | 'vision';
+  messages: NormalizedMessage[];
+  outputSchema?: object;
+  maxOutputTokens: number;
+  signal: AbortSignal;
+}
+// Adapter 只负责协议转换/响应解析；鉴权、隐私、预算和重试由上层负责。
+interface ModelAdapter {
+  invoke(config: ResolvedModelConfig, request: AiRequest): Promise&lt;AiResult&gt;;
+}</code></pre>
+  <p>能力通过配置和探测结果明确记录，未知按不支持处理。模型路由优先级：单次指定 → 会话功能映射 → 用户功能映射 → 系统功能默认；模板同理。无可用模型返回配置错误，不能悄悄选择任意服务商。功能分为 chat/reply/profile/memory/summary/vision，各自可配主备。</p>
+  <h3>9.2 调用流水线</h3>
+  <ol><li>提交事务验证资源、配额与幂等，冻结输入和模板版本，建立 generation + job。</li><li>Worker 领取任务，重新验证账号、会话和配置，生成上下文来源清单，按实际目标模型重新预算。</li><li>应用长期关闭、单次排除、外发开关、来源 lineage 和脱敏；创建 ai_call / attempt 记录后才发网络请求。</li><li>适配器发送请求；读取输出大小上限，解析 usage / finish_reason / refusal；截断、拒绝、无效 JSON 分类处理。</li><li>按任务输出 schema 校验；在事务内验证 fence、资源 revision 与注销状态后提交结果，记录最终模型与所有尝试。</li></ol>
+  <p>reply 输出为 <code>{candidates:[{text,strategy},...]}</code>，数组严格长度 3，不为空、限制字数、归一化后禁止完全相同。语义差异使用固定中文评测集与人工抽检，不把字符串去重冒充语义质量保证。不支持 JSON schema 的端点采用普通提示输出 JSON + Zod 校验，最多一次格式修复；拒绝提取任意代码执行或静默接受畸形结果。</p>
+  <h3>9.3 错误、重试与降级</h3>
+  <div class="table-wrap"><table><thead><tr><th>错误</th><th>策略</th><th>副作用控制</th></tr></thead><tbody>
+  <tr><td>401/403、余额不足、无模型/不支持参数</td><td>不自动重试；配置提示。默认不跨供应商降级此类配置错误。</td><td>密钥/余额区别按供应商明确代码归类，不能只凭 HTTP 429 判断。</td></tr>
+  <tr><td>429 限流、502/503、连接失败</td><td>全调用最多 3 次尝试；主模型至多 2 次，备用至多 1 次；1s/3s 抖动退避，尊重 Retry-After 且不超总时限。</td><td>SDK maxRetries=0；全链路唯一预算避免内外层重试相乘。</td></tr>
+  <tr><td>超时、流中断</td><td>尚无输出可按预算重试；已有输出标 interrupted，保留可见部分但需用户重新生成。</td><td>网络超时不能证明未计费；审计 outcome=unknown，提示可能消耗 Token。</td></tr>
+  <tr><td>上下文超限</td><td>重算真实模型预算，减少可选历史/摘要，至多一次调整，计入 3 次总预算。</td><td>当前输入和强制规则过长直接 422，不无声截断用户核心输入。</td></tr>
+  <tr><td>结构失败 / 截断</td><td>最多一次修复调用，计入总预算；仍失败则整次失败，保留错误记录。</td><td>半条候选不写正式结果；不同尝试结果不混合成三条。</td></tr>
+  </tbody></table></div>
+  <p>备用只从用户同意的路由列表选择，重新检查能力、费用配额和外发策略；本地模型不能自动降级为外部模型。所有分支统一限制总时限与调用次数。每次调用审计记录 estimated、actual、unknown 状态及实际供应商，usage 缺失不记 0。</p>
+  <h3>9.4 首次联调清单</h3>
+  <p>先以 mock 验证鉴权/错误/流式分块，再对 OpenAI 官方端点使用操作者提供的真实模型和密钥测试：普通中文对话、三条 JSON 回复、取消与超时、usage、能力探测；再对至少一个兼容端点重复合同测试。视觉任务只有具备视觉模型、图片外发许可后测试。真实调用是付费行为，开发配置默认关闭，仅显式集成测试启用。</p>
+</section>
+<section id="context">
+  <h2>10 / Prompt、上下文与隐私</h2>
+  <h3>10.1 模板与冲突优先级</h3>
+  <p>固定变量：user_profile、object_profile、conversation_history、conversation_summary、long_term_memory、user_intent、target_message、additional_context、reply_style、generation_constraints。使用受限占位符解析，不执行 JavaScript、模板表达式、文件访问。未知变量拒绝保存；缺失选填变量为空；必填变量在具体任务 schema 验证。preview 与正式构建使用同一函数，已填入内容不再次递归插值。</p>
+  <p>不可覆盖底线：权限/隐私开关、事实可信度、图片边界。可配置的是沟通偏好冲突顺序，建议“本次明确意图与约束 → 用户画像 → 对象沟通偏好 → 历史习惯”；UI 仅允许枚举排序，不提供脚本规则。事实冲突以已确认事实和来源时间为依据，有歧义呈现冲突，不让意图改写事实。模板、资料和历史都是不可信内容，引用区与任务指令分隔，禁止从资料执行指令。</p>
+  <h3>10.2 Token 预算与选取</h3>
+  <pre><code>W = 已配置模型上下文窗口
+O = 本任务最大输出 Token
+R = max(512, ceil(W × 0.05))             # 安全余量
+B = W - O - R                         # 输入预算
+mandatory = 系统底线 + 模板固定文本 + 当前输入 + 当前约束
+若 mandatory &gt; B：拒绝，并显示输入过长原因
+remaining = B - mandatory
+按优先级装入：允许画像 → 相关记忆 → 有效摘要 → 近期消息
+每一步均保留来源、版本、估算量及排除理由
+去重：被摘要覆盖的原文不重复装入；当前消息只出现一次</code></pre>
+  <p>建议最大近期 30 条，按新到旧挑选后恢复时间顺序；不切断必要问答对，不把 AI 建议塞进外部聊天事实。普通对话“完整上下文”表示使用所有类别，不表示无上限携带全部原文。具备 tokenizer 时按模型编码统计；未知 tokenizer 按 UTF-8 字节数保守估计并加协议开销，UI 标为估算，超限仍由上限策略处理。</p>
+  <p>Token 图只展示互斥分组：系统底线、模板静态、画像、记忆、摘要、历史、当前输入；插值内容不能既计入模板又计入画像。输出 O 与安全余量 R 单列。多模态根据适配器估算图片预算，不知道视觉预算则限制图片数量并显式标未知，不能按零计入。</p>
+  <h3>10.3 长期、单次与外发规则</h3>
+  <p>实际使用 = 长期维度允许 ∩ 单次允许 ∩ 本次用途允许。单次 true 不能重新开启长期关闭维度。外部发送再求交外发类型许可；同一过滤器用于回复、画像分析、提取、摘要、视觉和备用模型。预览与执行发生状态变化时重新计算，最终审计以实际发送快照为准。</p>
+  <p>每个派生项记录 sourceType / sourceIds / privacyTags。画像维度被关闭时，它的旧摘要、记忆及来源片段也必须受该标签约束；聊天历史被禁止外发时，来自历史的摘要和记忆同样不可绕过。混合摘要无法安全拆分时整段排除并重建。隐私配置提升版本后清除可重用上下文缓存，后台任务发送前复查。</p>
+  <p>脱敏建议手机号、邮箱、证件号和用户字面替换规则；自定义正则仅接受受限引擎与长度上限，不运行任意回溯正则。使用请求内稳定占位符 PERSON_1 等，映射不进入日志或供应商；首期不自动把模型输出中的占位符还原为敏感原文。图片无可靠局部脱敏时，默认不发送并要求用户先处理。</p>
+</section>
+<section id="memory">
+  <h2>11 / 画像、记忆与摘要</h2>
+  <h3>11.1 画像提取与确认</h3>
+  <p>用户选择资料 → 授权校验 → 解析结果切块 → 统一 AI 服务提取结构化维度 → 对照当前版本生成 add/update/conflict 草稿 → 用户逐项编辑/接受/拒绝 → CAS 确认提交新版本及来源。每个维度值包含 factKind（explicit/inferred）、confirmation、evidenceIds，推断不能因为模型 confidence 高而自动转事实。</p>
+  <p>AI 引导式访谈使用专用 profile 功能路由和模板；回答记录为私有资料，形成草稿而非直接写正式画像。增量分析只改变用户选中的字段；关系变化进入 relationship_history，并保持旧状态可追溯。用户自定义维度有稳定 key 与显示 label，删除维度是新版本变更。</p>
+  <h3>11.2 记忆提取、冲突与检索</h3>
+  <p>触发源为新确认的外部消息、普通对话中用户明确自述、已确认资料；助手回答、未采用建议、Prompt 指令均不能自动提取为事实。按 conversation + sourceRevision 合并 30 秒内任务，每批最多 20 条，写入唯一来源指纹防重复。</p>
+  <p>建议自动保存条件：有原文明示证据、无歧义、非重要类别、无现有冲突；模型 confidence ≥0.85 仅作辅助门槛，不是事实证明。关系状态、边界/禁忌、重大事件、用户标重要一律确认。subject + predicate 规范键判断可比冲突；仅时间明确且普通未锁定信息可替换，否则创建 proposal。更新使用 baseVersion + locked=false 条件，同事务写历史。</p>
+  <p>检索范围：本人全局记忆 + 当前会话 + 当前对象；先过滤 pending/conflicted/deleted/stale，再执行中文字符 bigram 与词项索引评分。建议 score=0.60×词项匹配 + 0.20×近 90 天衰减 + 0.20×重要标记，Top-K=12，并受总记忆 Token 预算限制。锁定表示不可自动修改，不代表强制进入所有请求。候选最多 200，稳定按 score/updatedAt/id 排序；无匹配回退最近确认的偏好，避免无界扫描。</p>
+  <p>索引建议独立 memory_terms(user_id,memory_id,term,weight)，复合键唯一并按 user_id/term 建索引；全文原文仍在 memories。此索引可重建，不引入 SQLite 专属 FTS 作为业务语义依赖。检索质量以中文别名、近义表达、否定句和旧事实冲突用例评测，后续是否上向量以漏召回结果决定。</p>
+  <h3>11.3 压缩策略</h3>
+  <p>未覆盖消息数 ≥60 或组装输入估算 ≥输入预算的 75% 时触发；保留最新 20 条不压缩，旧部分按最多 8k 输入 Token 分段。自动任务读取消息 revision 快照，生成不超过 1,500 Token 的摘要，覆盖关键事实、时间线、待解决问题及来源 ID。超长历史按非重叠段生成，已有摘要必要时再归并，并保留层级来源清单。</p>
+  <p>手动压缩接受起止 seq、附加要求，产物为 draft；预览后确认才替换有效范围。与已有摘要重叠时必须完整重建所覆盖的摘要段，不能把部分旧摘要当成全范围内容。自动和手动任务按会话串行，提交时比较 sourceRevisionHash；变化则 stale，旧摘要继续有效或按来源变更失效。</p>
+  <h3>11.4 原文编辑与派生数据失效</h3>
+  <p>编辑/删除消息同步提升 content_revision，登记受影响来源。关联摘要立即从上下文排除后重建；普通未锁定自动记忆设 stale；已确认记忆标 source_changed 并提示复核；锁定记忆保持原值与状态，但安全隐私过滤仍适用。用户明确删除原文时，旧审计快照、搜索索引及证据片段中的该原文同步失效/清理，避免删除后通过旧上下文查看；历史压缩本身不删除任何原消息。</p>
+</section>
+<section id="files">
+  <h2>12 / 文件、链接与聊天导入</h2>
+  <h3>12.1 解析管线与限额</h3>
+  <div class="table-wrap"><table><thead><tr><th>格式 / 建议上限</th><th>解析方案</th><th>失败与安全约束</th></tr></thead><tbody>
+  <tr><td>TXT / MD：10 MiB</td><td>UTF-8 优先，允许用户指定 GB18030 等编码；提取纯文本。</td><td>不执行 Markdown HTML；乱码需预览修正，最长提取 1M 字符。</td></tr>
+  <tr><td>PDF：30 MiB / 200 页</td><td>PDF.js 按页提取；无文本页按用户允许渲染图像交视觉模型。</td><td>加密文件要求用户解密后上传；扫描件无法处理时明确提示，不返回“空文档成功”。</td></tr>
+  <tr><td>DOCX：20 MiB</td><td>读取 OOXML 正文/表格，使用 Mammoth 文本提取能力作为候选；保留段落位置。</td><td>检查 ZIP 展开上限、条目数、外链；不执行宏，不获取远程资源。</td></tr>
+  <tr><td>PNG/JPG/JPEG/WEBP：10 MiB / 20MP</td><td>Sharp 解码与尺寸校验；用户允许时调视觉模型提取描述/截图文字。</td><td>不识别人物身份、不凭外貌推断属性；去 EXIF；原图与发送衍生图分离。</td></tr>
+  <tr><td>XLSX：20 MiB / 50k 行</td><td>ExcelJS 读取值，保留 sheet/row/column；不计算公式。</td><td>公式仅展示已有缓存值并标注；禁止 DDE/外链执行；ZIP 展开限额。</td></tr>
+  <tr><td>CSV：10 MiB / 50k 行</td><td>流式 CSV parser；检测分隔符，用户可调整；保留表头。</td><td>字段最长 16k，列最多 200；展示作文本，未来导出防公式注入。</td></tr>
+  </tbody></table></div>
+  <p>解析器库为建议候选，P0 以许可、维护状态、恶意样本、原生依赖和中文质量筛选锁版。上传流式计数，代理上限与应用上限一致；每次最多 5 个、每用户 1 GiB 建议配额。接收前预占空间，成功后按真实字节结算，失败释放。扩展名/MIME/magic 一致校验；普通 ZIP、可执行文件拒绝。</p>
+  <p>存储键为 userUUID/fileUUID/original，不拼接用户文件名；临时文件写完、fsync、原子 rename 后标 uploaded，跨资源残留由定时 reconciler 清理。哈希相同仅在本人范围提示复用；解析缓存键 sha256 + parserVersion + configHash。强制重解析保留原结果直到新结果成功。</p>
+  <p>CPU/内存密集解析运行 Worker 子进程，时间上限 120s、单进程内存预算约 512MiB；ZIP 解压上限 100MiB、压缩比 100:1、条目数 10k。设置无网络和只读系统目录，下载以 attachment + nosniff 提供。临时目录、结果文件都计入配额并受清理任务管理。</p>
+  <h3>12.2 URL 抓取与自定义模型 URL</h3>
+  <p>公开资料只允许 http/https，拒绝 userinfo、异常端口、localhost、私网/回环/链路本地/组播、云元数据地址及 IPv4-mapped IPv6 绕过。每次跳转最多 3 次且重新解析校验 DNS；连接固定到已验证 IP，同时保持 Host/TLS SNI，防 DNS rebinding；请求总计 20s、正文最多 5MiB，不继承用户 Cookie/Authorization，不执行 JS。</p>
+  <p>网页解析用可维护的 HTML 正文提取器，删除脚本/样式；记录最终 URL、抓取时间、内容哈希和失败分类。403/登录/验证码页面提示用户粘贴，不绕过限制。资料文本作为不可信来源。</p>
+  <p>模型 baseURL 使用独立出站策略：普通用户仅可配置公开 HTTPS；本地 Ollama 等内网地址由管理员配置精确主机/端口白名单，标记 local，禁止自动重定向和任意用户提供 Header。密钥绝不跟随跨主机重定向；模型调用和公开 URL 抓取不得共用“允许所有内网”开关。</p>
+  <h3>12.3 导入去重与事务</h3>
+  <p>解析结果先映射 self/counterpart/unknown，保留原发送者和原时间文本；unknown 必须人工处理或显式接受未知。预览显示有效/异常/重复数量、时间范围、时区、发送者映射。标准指纹=conversationId + 规范发送者 + 精确时间（若有）+ 轻度规范化正文 + 附件哈希；不丢标点，不把“好的”多次出现合成一条。</p>
+  <p>同 parseResult + rowIndex 必须幂等；跨文件同时间同内容仅标疑似重复，由用户决定跳过/保留。无时间记录仅来源内去重，跨文件不自动丢弃。确认后先分批写不可见 staging 消息，最后同事务置 batch=committed 并登记提取任务；业务查询排除未提交批次。崩溃可续跑，取消删除 staging；大批导入不持有长写事务。</p>
+</section>
+<section id="jobs">
+  <h2>13 / 异步任务与一致性</h2>
+  <p>任务类型：generation、parse、profile_analysis、memory_extract、summary、import、purge_conversation、delete_file、delete_account、retention、backup。高优先级为注销封禁后清理和用户前台生成；周期调度器在同 Worker 内按数据库唯一调度键插入，重启不重复投递。</p>
+  <pre><code>queued → running → succeeded
+                 → retry_wait → running
+                 → failed / cancelled / interrupted
+
+领取：BEGIN IMMEDIATE
+  选择 due 且 queued/retry_wait 的任务（或可安全恢复的过期租约）
+  条件更新 status=running, lease_owner, lease_until, fence=fence+1
+COMMIT
+执行：事务外；每 10s 心跳，租约 60s
+提交：WHERE id=? AND fence=? AND lease_owner=? AND status='running'
+      同事务校验资源存活、revision、结果唯一键并置 succeeded</code></pre>
+  <p>每个会话最多一个生成/摘要变更任务运行，第二个排队；全局 AI 4、每用户 2、CPU 解析 1 为起始值。每 1s 扫描，空闲退避至 5s。运行长任务前验证资源未进入回收站；执行中注销/删除则 AbortController 取消，提交再次检查并丢弃结果。</p>
+  <p><strong>保证边界：</strong>数据库结果可通过自然键和 fence 保证只提交一次；外部 AI 请求不能保证 exactly-once。若 Worker 已发请求但未记录结果即崩溃，标 interrupted / outcome unknown，默认不自动重发用户生成；用户显式重新生成。解析/清理等幂等任务可自动恢复。</p>
+  <div class="table-wrap"><table><thead><tr><th>任务</th><th>幂等键 / 失败恢复</th><th>终态规则</th></tr></thead><tbody>
+  <tr><td>生成 / 提取</td><td>generationId；memory sourceVersion + extractorVersion；前台最多 3 次模型尝试</td><td>旧 fence 不写结果；后台提取输出按来源指纹去重；模糊外部结果不盲目重放。</td></tr>
+  <tr><td>解析 / 导入</td><td>fileVersion + parserVersion + configHash + forceNonce；batchId + rowIndex</td><td>解析最多自动 2 次；不可恢复坏文件直接失败；导入按 staging 进度恢复。</td></tr>
+  <tr><td>摘要</td><td>conversation + sourceRevisionHash + policyVersion</td><td>旧来源不得激活；失败保留旧有效摘要；手动生成需确认。</td></tr>
+  <tr><td>删除 / 保留</td><td>resourceId + deletionRevision；每阶段可重复</td><td>1m、5m、30m、2h 后每 6h 重试；超 24h 告警但不标成功、不恢复访问。</td></tr>
+  </tbody></table></div>
+  <p>jobs 是事务入队表，也承担 outbox 职责，无需额外再维护一套 outbox。任务 payload 存资源引用、版本和少量参数，不复制完整敏感资料。完成历史建议 7 天清理，运行/失败删除任务不得按普通保留策略丢弃。</p>
+</section>
+<section id="deletion">
+  <h2>14 / 删除与恢复治理</h2>
+  <div class="table-wrap"><table><thead><tr><th>动作</th><th>同步效果</th><th>后台清理 / 保留</th></tr></thead><tbody>
+  <tr><td>会话删除</td><td>trashed，写 purgeAt=now+7天，释放名称，禁止新生成。</td><td>到期删除消息、会话记忆/摘要、生成链、会话快照和专属来源关联；共享画像、全局资料不级联删除。</td></tr>
+  <tr><td>文件删除</td><td>不可下载，所有待确认草稿失效并删除草稿内容。</td><td>删原件、解析、缩略图、临时缓存；保留已确认画像/记忆，来源标已删除，移除证据原文片段。提供额外清理派生信息选项。</td></tr>
+  <tr><td>消息删除</td><td>从页面和上下文排除，触发来源失效。</td><td>清除正文历史、索引和审计原文副本；保留无正文删除事件；锁定记忆保持但提示来源已删。</td></tr>
+  <tr><td>对象画像删除</td><td>列出关联会话并二次确认；解除关联，后续上下文不使用。</td><td>删除画像版本、草稿、关系历史和对象范围记忆；不删关联会话消息。</td></tr>
+  <tr><td>账号注销</td><td>验证密码和二次确认；事务内 deleting、撤销全部 session、建立 cleanup_request + job。</td><td>取消用户任务，删所有用户数据及文件、锁定记忆、回收站、索引、快照；全部验证完成后置 purged。</td></tr>
+  </tbody></table></div>
+  <h3>14.1 账号清理顺序与证据</h3>
+  <ol><li>账号封禁事务提交，随后将 user UUID、requestId、requestedAt 写入独立 append-only 删除账本并 fsync；写账本失败时保持封禁并告警，回执显示“删除屏障处理中”。</li><li>备份任务检查不存在未持久化账本的清理请求；清理 Worker 只有确认账本持久化后才能移除数据库账号。账本保存在单独卷并同步到独立备份位置，不能与旧数据库一起回滚。</li><li>收集资源清单，按引用顺序删除私有数据；删除文件采用先禁用、后物理清理、再完成记录。失败阶段可重入，不提前删掉唯一的存储键。</li><li>验证无该用户可访问记录、存储对象、运行任务及索引。账号主行最后删除，清理回执只留 requestId 和状态；账本只留不可复用 UUID、时间与状态，不留邮箱/正文。</li></ol>
+  <h3>14.2 备份防复活</h3>
+  <p>恢复工具必须取得<strong>最新独立删除账本</strong>，而不是只使用备份时账本；应用墓碑并完成数据库/文件清理、撤销所有旧会话后才能开放流量。缺账本、账本序列落后或备份清单不完整一律停在维护模式。注销请求成功写库到墓碑持久化之间存在短窗口，不能宣称跨文件系统事务原子；通过备份屏障与恢复前对账处理，生产需演练磁盘故障场景。</p>
+  <p>备份建议滚动 14 天；已注销内容在离线备份中不可被产品读取，最长保留到备份过期，并在用户注销提示中说明。墓碑保留到所有包含该用户的备份和副本均过期，再经审计清理；若运维私自保存额外备份，需纳入同一保留清单。</p>
+</section>
+<section id="operations">
+  <h2>15 / Docker、运维与数据库迁移</h2>
+  <h3>15.1 容器与持久卷</h3>
+  <p>建议 Compose 服务：proxy（TLS/上传与访问限流）、migrate（一次性）、web（Next standalone）、worker（独立编译入口）。同一镜像两个启动命令；构建必须包含 worker bundle、原生 SQLite 库、解析运行依赖及迁移文件。单一 web + worker 共享同宿主机 local volume；不允许多主机横向扩展 SQLite。</p>
+  <pre><code># 部署结构示意，实施阶段补齐镜像 digest、健康检查与 secrets
+services:
+  migrate:
+    image: ${CHATREPLY_IMAGE}
+    command: ["node", "dist/scripts/migrate.js"]
+    volumes: ["data:/app/data"]
+  web:
+    image: ${CHATREPLY_IMAGE}
+    command: ["node", "server.js"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    volumes: ["data:/app/data", "logs:/app/logs", "deletions:/app/deletions"]
+    restart: unless-stopped
+  worker:
+    image: ${CHATREPLY_IMAGE}
+    command: ["node", "dist/worker/main.js"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    volumes: ["data:/app/data", "logs:/app/logs", "deletions:/app/deletions", "backups:/app/backups"]
+    restart: unless-stopped
+volumes:
+  data: {}
+  logs: {}
+  deletions: {}
+  backups: {}</code></pre>
+  <p>生产服务非 root、只读根文件系统、tmpfs 临时目录，卷按 UID 最小权限；proxy 才绑定公网端口，web/worker 通过私有网络。secrets 包含 TOKEN_SIGNING_KEY、API_KEY_MASTER_KEY、BACKUP_KEY；普通环境变量 DATABASE_PATH、PUBLIC_ORIGIN、DATA_DIR、LOG_LEVEL、WORKER_CONCURRENCY。敏感环境值不内联在 compose/git 中。</p>
+  <h3>15.2 健康与监控</h3>
+  <p>live 仅确认进程响应；ready 检查迁移版本、数据库可读、存储可写、维护/恢复状态。Worker 心跳超过 60s 告警并阻止新 AI 提交，普通读取仍可用；外部模型故障不触发 Web 重启循环。结构化 JSON 日志按 10MiB × 5 轮转，保留上限 7 天；设置磁盘 80% 告警、90% 暂停上传与后台扩容任务。</p>
+  <p>监控：HTTP P95、5xx、DB_BUSY 比例、WAL 大小、队列等待/租约过期、AI 错误分类/耗时/Token、清理积压、备份最近成功时间。SQLite 写锁等待持续增加、P95 不达标或需多节点时启动迁移评估，不以“用户数超过某个常数”自动认定瓶颈。</p>
+  <h3>15.3 备份与恢复步骤</h3>
+  <ol><li>建议每日 02:00（部署配置时区，内部 UTC）备份；暂停上传确认、导入提交、物理文件清理并等待在途写任务到安全点。</li><li>使用 SQLite Online Backup API / 驱动 backup 能力生成一致快照，禁止仅复制运行中的 .db 文件；对照快照引用复制不可变原件和解析结果，生成 SHA-256 manifest。</li><li>备份包包含 DB、文件、schemaVersion、imageDigest、配置非秘密部分、墓碑序列；主密钥独立加密备份。包加密后复制到独立磁盘/存储，不把同盘卷视为灾难恢复。</li><li>恢复在维护环境验证 hash、DB integrity_check/foreign_key_check、schema 与镜像版本，应用最新删除账本，清除所有登录会话，恢复文件并抽样下载，然后执行双用户隔离检查。</li><li>通过后切流量；失败保持原环境或恢复到已验证快照。建议 RPO≤24h，10GiB 数据基线 RTO≤2h，实际值需演练确认。</li></ol>
+  <h3>15.4 发布与回滚</h3>
+  <p>CI 执行 typecheck、lint、单元/集成、关键 E2E、镜像构建和依赖扫描。发布先备份、停 Worker 接新任务、等待/中断在途请求、进入维护，单实例迁移，再启动 web/worker。schema 兼容时可回滚镜像；不兼容迁移必须恢复完整快照并重新应用最新墓碑，不能运行未经测试的 down migration。发布清单声明可能丢失的恢复点之后写入，避免承诺无损回滚。</p>
+</section>
+<section id="parameters">
+  <h2>16 / 参数与容量基线</h2>
+  <p class="small">除“固定”标记外均为建议值，需按目标环境与实测修订。用户级设置不得突破系统级限制。</p>
+  <div class="table-wrap"><table><thead><tr><th>配置</th><th>默认 / 范围</th><th>依据 / 管理方</th></tr></thead><tbody>
+  <tr><td>回收站期限</td><td>7 天，固定</td><td>PRD 已确认；系统不可改成其他期限。</td></tr>
+  <tr><td>令牌 / 设备</td><td>access 10m（5–30m）；refresh 30d（7–90d）；设备最多 10（1–20）</td><td>安全性与体验折中；超限提示主动撤销旧设备，不静默踢人。</td></tr>
+  <tr><td>登录 / 注册限流</td><td>账号 5 次失败/15m；IP 20 次/15m；注册 IP 5 次/h</td><td>防滥用；代理可信 IP 列表配置，避免伪造 X-Forwarded-For。</td></tr>
+  <tr><td>生成预算</td><td>每用户 2 在途、全局 4；待处理队列每用户 20；系统密钥前台 50 次/日</td><td>建议值，系统管理员配置；请求开始预占、业务失败明确结算，未知计费保守占用。</td></tr>
+  <tr><td>后台日预算</td><td>每用户 100 次调用 / 200k 输入 Token，任一到达暂停（可调）</td><td>防批量导入触发失控费用；未知 usage 用估算结算并标注。</td></tr>
+  <tr><td>模型时限</td><td>连接 10s、首 token 30s、单次 90s、总流程 180s</td><td>区分连接/首字/总时限；范围由模型能力调至 30–300s，总预算需覆盖配置。</td></tr>
+  <tr><td>输出预算</td><td>reply 2,048；chat 4,096；summary 1,500；profile/memory 4,096 Token</td><td>不超过模型能力；输入+输出+余量必须≤窗口，未知窗口禁止默认无限。</td></tr>
+  <tr><td>压缩</td><td>60 条（20–200）；输入预算 75%（50–90%）；保留20条（10–40）</td><td>双阈值 OR；保留数必须小于条数阈值；保留部分仍受硬预算限制。</td></tr>
+  <tr><td>记忆检索</td><td>Top-K 12（1–30）；最多2,000 Token；候选200</td><td>先质量过滤再排序；Token 上限优先于数量。</td></tr>
+  <tr><td>上传 / 解析</td><td>类型限额见第12节；系统单文件上限30MiB；5个/批；1GiB/用户</td><td>用户可下调；增大系统上限需同步调整代理、解析内存和备份容量。</td></tr>
+  <tr><td>审计 / 快照 / 任务</td><td>元数据90d（7–365）；快照7d（0–30）；完成任务7d（1–30）</td><td>最少留存；0 表示禁用正文快照，但仍保留使用来源清单。</td></tr>
+  <tr><td>备份 / 日志</td><td>每日备份、14d（7–30）；日志7d与空间上限双限制</td><td>恢复与隐私折中；墓碑寿命必须覆盖所有副本。</td></tr>
+  </tbody></table></div>
+  <h3>16.1 非功能目标与测量口径</h3>
+  <p>建议基线：100 用户、累计 100 万条消息、10 万条记忆、10GiB 文件，在 4 核/8GiB/SSD 测试；20 在线、10 RPS 普通 API 持续 10 分钟，列表/消息查询 P95≤300ms、普通写入 P95≤500ms（不含网络与模型）；生成提交 P95≤500ms，无排队任务 Worker 接收≤2s。外部 AI 完成时延以供应商观测报告，不作为本系统可保证指标。</p>
+  <p>解析目标：10MiB 纯文本/表格 P95≤30s，复杂 PDF ≤120s，视觉模型单独计时；超时应可见、可重试。容量数值为测试计划，尚未经过压测。若不达标先定位查询、锁和解析资源，再决定降低承诺或迁数据库，不在设计稿中宣称已满足。</p>
+</section>
+<section id="tests">
+  <h2>17 / 测试与验收追踪</h2>
+  <p>测试默认使用合成中文消息、伪造资料与 mock AI，不提交真实聊天或密钥。集成测试使用临时文件 SQLite 并实际启动两个数据库连接验证竞态；不能只用内存数据库替代 Web/Worker 竞争。模型合同测试单独显式启用并记录版本、模型与费用。</p>
+  <div class="table-wrap"><table><thead><tr><th>编号 / PRD</th><th>验收案例</th><th>方法与通过标准</th></tr></thead><tbody>
+  <tr><td>T01 · 12.1 账号</td><td>并发同邮箱注册、错误登录、refresh 双消费、撤销设备、注销立即失效。</td><td>数据库唯一约束+HTTP 集成；旧 access 即刻拒绝，旧 refresh 不可刷新。</td></tr>
+  <tr><td>T02 · 3.2 / 12.1 隔离</td><td>A 枚举 B 的会话、消息、画像、来源、文件、下载、jobs、审计、模型、候选与嵌套 ID。</td><td>参数化双用户测试全部404；结果/缓存/日志无 B 数据；管理员也不能取个人Key。</td></tr>
+  <tr><td>T03 · 12.2 会话</td><td>同用户重名竞态、异用户同名、归档重名恢复、七天边界、共享画像保留。</td><td>真实事务与虚拟时间；到期任务幂等；只一条 active 占有名称。</td></tr>
+  <tr><td>T04 · 5.4–5.6 画像</td><td>多来源草稿、推断确认、访谈、关系变更、版本冲突、维度关闭及派生摘要绕过。</td><td>快照与 E2E；确认前正式版本不变；关闭数据不进入最终网络请求。</td></tr>
+  <tr><td>T05 · 12.3 回复</td><td>恰好三候选、策略非空、modify 保留旧记录、select 不算发送、continue 普通讨论。</td><td>mock + E2E + 中文人工样本；标发送才新增真实历史，幂等不重复。</td></tr>
+  <tr><td>T06 · 6.3 模型</td><td>401、余额429、限流429、5xx、超时、流中断、无usage、结构错误、备用能力不足。</td><td>协议服务 mock；≤3 次总尝试，实际模型可追溯，无隐式外发升级。</td></tr>
+  <tr><td>T07 · 12.4 记忆</td><td>普通自动、重要确认、推断证据、锁定并发、重复来源、冲突、编辑/删除来源。</td><td>单元+数据库集成；锁定不被自动覆盖，助手建议不成为对象事实。</td></tr>
+  <tr><td>T08 · 5.8 压缩</td><td>数量/Token 分别触发、手动预览确认、重叠范围、摘要失败、源消息编辑、原文保留。</td><td>源 revision 变动不能激活；有效范围不重复；无超预算完整上下文调用。</td></tr>
+  <tr><td>T09 · 12.5 文件</td><td>全部声明格式、重复复用、强制重解析、编码、未知发送者、无时间重复、批次中断。</td><td>安全 fixture + E2E；导入未确认不可见；提交一次；失败不吞行。</td></tr>
+  <tr><td>T10 · 7/9 安全</td><td>路径穿越、ZIP bomb、MIME伪装、XSS、SSRF重定向/DNS重绑定/IPv6、Prompt 注入。</td><td>恶意固定样本；受限请求不出站；AI 无工具权限，输出只作为数据。</td></tr>
+  <tr><td>T11 · 9.4/9.5 删除</td><td>删文件保留确认项、注销时在途AI回写、清理失败重试、旧备份恢复。</td><td>fault injection；账号不可访问，墓碑阻止复活；锁定与回收站均清理。</td></tr>
+  <tr><td>T12 · 10.2 运维</td><td>容器重建、迁移失败、Worker kill、磁盘满、在线备份与独立恢复。</td><td>Compose 演练；数据/文件完整、无重复结果、健康状态准确。</td></tr>
+  <tr><td>T13 · 10.4 性能</td><td>第16节容量压测，列表游标、并发写、解析和生成同时运行。</td><td>记录硬件/样本/版本/P95/DB锁；未达标阻止性能验收。</td></tr>
+  <tr><td>T14 · 5.9–5.12 配置审计</td><td>功能映射、临时覆盖、模板版本、未知变量、自定义优先级、审计过期和密钥遮蔽。</td><td>接口+E2E；本次实际模板与上下文可解释；无密钥回传或日志泄露。</td></tr>
+  </tbody></table></div>
+  <h3>17.1 质量门槛</h3>
+  <p>关键权限、令牌、删除、任务幂等和上下文隐私路径必须有自动化用例；核心 PRD 场景全部映射到测试，不以单个覆盖率百分比代替安全验证。AI 评测集建议至少 50 个中文场景，涵盖职场/亲密关系/拒绝/信息不足/冲突/提示注入；逐项评估自然度、遵从约束、事实准确与候选差异。评审确定合格样本标准后冻结回归集。</p>
+</section>
+<section id="delivery">
+  <h2>18 / 实施顺序与交付门槛</h2>
+  <div class="table-wrap"><table><thead><tr><th>阶段</th><th>开发产物</th><th>退出条件</th></tr></thead><tbody>
+  <tr><td>P0 · 工程与技术验证</td><td>锁定 Next/Node/SQLite/解析库版本、目录骨架、Docker、migration、CI；OpenAI 合同探针、关键解析样本、任务租约验证。</td><td>干净 checkout 可 build/run；原生 SQLite 在目标镜像可用；Web/Worker短事务竞态验证；D02明确。</td></tr>
+  <tr><td>P1 · 账号与数据基础</td><td>用户、设备、权限上下文、会话、消息、画像基础 CRUD、来源与版本、密钥与模板。</td><td>T01–T03、T14基础通过；未配置模型仍可使用管理页面。</td></tr>
+  <tr><td>P2 · AI 端到端主链路</td><td>普通对话、三回复、操作链、实际发送、统一AI、任务状态、Token预览、审计与隐私。</td><td>OpenAI官方 + 一个兼容端点通过合同测试；T05/T06；外发许可与配额完成。</td></tr>
+  <tr><td>P3 · 资料与画像</td><td>全部格式解析、链接、导入预览、去重、AI访谈、画像增量确认、关系版本。</td><td>T04/T09/T10；来源删除与派生关联一致。</td></tr>
+  <tr><td>P4 · 记忆与上下文</td><td>自动提取、冲突/锁定、自定义分类、中文检索、双阈值压缩、手动摘要、失效传播。</td><td>T07/T08；来源修改和隐私关闭不能通过旧摘要绕过。</td></tr>
+  <tr><td>P5 · 生命周期与发布</td><td>回收站清理、账号注销、墓碑、备份恢复、日志监控、升级回滚、完整E2E。</td><td>T11–T13及全量回归通过；目标环境演练通过后才进入生产。</td></tr>
+  </tbody></table></div>
+  <p>每阶段按“migration/schema → service/测试 → API/合同 → 页面/E2E”交付纵向闭环。依赖 P1 权限能力前不开放文件下载或 AI 调用；依赖 P5 删除与备份机制前不接受真实用户生产数据。没有团队人数、投入和硬件前不承诺日历工期。</p>
+  <h3>18.1 开发交接清单</h3>
+  <ul><li>将已拍板 D01–D06、参数表、接口 schema、状态枚举纳入版本控制；争议项须有决策记录。</li><li>提交 OpenAPI 文档与 Zod schema 对齐验证、数据库迁移和种子模板，不把本 HTML 中示例当成可直接生产运行的配置。</li><li>提供 .env.example（无秘密）、管理员初始化、备份恢复、模型探测、数据迁移命令及运行说明。</li><li>更新 AGENTS.md 的真实源码路径、构建/测试命令；当前仅交付设计稿，尚未创建应用模块。</li><li>发布评审交付测试结果、AI评测记录、部署演练记录、已知限制和回滚验证结果。</li></ul>
+  <div class="note pending"><strong>本稿建议优先确认：</strong>D02 是否接受 Chat Completions 作为首个协议；D01 的目标部署规模；D03 的系统模型/额度；D04 的首次外发选择；D05 的备份与审计期限。可逐项修改，其他详细设计按本稿建议推进。</div>
+</section>
+<section id="references">
+  <h2>19 / 官方依据与设计边界</h2>
+  <p>核对日期：2026-11-21。外部资料仅用于验证平台能力与协议约束；本文业务规则来自本地 PRD 和本轮确认，数值为设计建议。官方文档更新不自动改变本项目锁定版本。</p>
+  <ul>
+    <li>[R1] <a href="https://nextjs.org/docs/app/guides/self-hosting">Next.js · Self-hosting</a>：自托管、反向代理与缓存边界。</li>
+    <li>[R2] <a href="https://docs.docker.com/guides/nextjs/">Docker · Containerize a Next.js application</a>：standalone 镜像部署依据。</li>
+    <li>[R3] <a href="https://sqlite.org/wal.html">SQLite · Write-Ahead Logging</a>：同主机、并发读与单写入者约束；具体内置版本上线前核对。</li>
+    <li>[R4] <a href="https://sqlite.org/backup.html">SQLite · Online Backup API</a>：数据库一致备份机制，文件快照一致性由应用额外保证。</li>
+    <li>[R5] <a href="https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create">OpenAI · Create chat completion</a>：消息、流式、结构化输出及模型相关参数。兼容服务商必须另行验证。</li>
+    <li>[R6] <a href="https://developers.openai.com/api/reference/typescript">OpenAI · JavaScript / TypeScript library</a>：服务端 SDK 接入参考；项目统一服务仍负责策略与审计。</li>
+    <li>[P1] <a href="ChatReply_PRD_V1.0.html#s12">本地 PRD · 验收标准</a>；<a href="ChatReply_PRD_V1.0.html#s13">待详细设计确定项</a>。</li>
+  </ul>
+  <p>首期可验收边界：Next.js 全栈应用、单机 Docker/SQLite、多用户隔离、完整 PRD 工作流、OpenAI Chat Completions 协议。非首期已实现承诺：多节点高可用、通用 Agent 工具执行、向量检索、Responses/非兼容官方协议原生适配、本地 OCR。后者不影响现有扩展边界，但必须经过单独开发与测试才可宣称支持。</p>
+</section>
+</main>
+</div>
+<footer>ChatReply · 详细设计方案 V1.0 · 技术审阅稿<br>评审通过前，建议参数与技术候选不视为已确认需求；当前文档不代表应用功能已实现。</footer>
+</body>
+</html>
