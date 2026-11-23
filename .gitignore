@@ -223,3 +223,19 @@ __marimo__/
 .streamlit/secrets.toml
 
 .idea
+
+# Next.js / local runtime
+node_modules/
+.next/
+*.tsbuildinfo
+data/
+.env.*
+!.env.example
+test-results/
+playwright-report/
+tests
+
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+superpowers

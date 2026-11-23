@@ -1,0 +1,52 @@
+{
+  "name": "chatreply",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.4",
+  "engines": {
+    "node": ">=22.13.0 <25"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build --webpack && pnpm build:worker",
+    "build:worker": "tsup src/worker/main.ts scripts/migrate.ts scripts/queue-probe.ts scripts/probe-openai.ts --format esm --out-dir dist --external better-sqlite3 --clean",
+    "start": "next start --hostname 127.0.0.1",
+    "worker": "tsx src/worker/main.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "probe:queue": "tsx scripts/queue-probe.ts",
+    "probe:openai": "tsx scripts/probe-openai.ts",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "drizzle-orm": "0.45.4",
+    "next": "16.4.6",
+    "openai": "7.62.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/better-sqlite3": "9.6.0",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "csv-parse": "7.0.3",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.4.6",
+    "exceljs": "4.4.0",
+    "jszip": "3.10.2",
+    "mammoth": "1.13.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "5.4.624",
+    "sharp": "0.35.5",
+    "tsup": "9.0.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "4.0.18"
+  }
+}

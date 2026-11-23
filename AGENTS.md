@@ -9,17 +9,23 @@ ChatReply is a planned multi-user Web application for understanding messages and
 - `LICENSE`: Apache 2.0 license.
 - `.agents/` and `.claude/`: local assistant tooling.
 
-No application source, test suite, or dedicated asset directory exists yet. Document new module locations in this guide when implementation begins.
+P0 source: `src/app` (Next.js), `src/server` (DB/queue/AI), `src/worker`.
+Scripts: `scripts`; migration SQL: `drizzle`; tests: `tests`.
+First business slice lives in `src/server/business`, `src/components/workspace.tsx`,
+and `src/app/api/v1/[...path]`. README records outstanding production requirements.
 
 ## Build, Test, and Development Commands
 
-There are no configured build, application startup, lint, or test commands yet. Review the PRD directly in a browser; on macOS, use `open ChatReply_PRD_V1.0.html`.
+Use Node from `.nvmrc` and pnpm from package.json. Commands: `pnpm dev`,
+`pnpm db:migrate`, `pnpm worker`, `pnpm test`, `pnpm typecheck`, `pnpm lint`,
+`pnpm build`, `pnpm test:e2e`. Tests use Vitest and Playwright.
 
 - `git status --short`: inspect pending changes before and after editing.
 - `git diff --check`: check tracked changes for whitespace errors.
 - `git diff`: review unstaged changes to tracked files; inspect new files separately.
 
-Docker Compose deployment and SQLite storage are requirements, but their configuration is not implemented. Add reproducible setup and verification commands alongside the first implementation.
+Docker Compose and SQLite foundation are configured; Docker runtime verification requires
+a host with Docker. Generated CI is not evidence that its checks have run.
 
 ## Coding Style & Naming Conventions
 
@@ -38,3 +44,13 @@ Pull requests should explain the change, reference relevant issues or PRD sectio
 ## Architecture & Security Constraints
 
 Follow the PRD's multi-user ownership checks and unified AI service boundary. Never commit API keys, private conversations, uploads, or runtime databases. Record technical defaults explicitly rather than treating undecided PRD parameters as confirmed requirements.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

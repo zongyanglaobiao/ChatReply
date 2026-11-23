@@ -1,0 +1,11 @@
+CREATE TABLE users(id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE TABLE sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id), access_hash TEXT NOT NULL UNIQUE,refresh_hash TEXT NOT NULL UNIQUE,access_expires INTEGER NOT NULL,expires_at INTEGER NOT NULL,revoked INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE used_refresh(hash TEXT PRIMARY KEY,session_id TEXT NOT NULL REFERENCES sessions(id));
+CREATE TABLE auth_limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,reset_at INTEGER NOT NULL);
+CREATE TABLE conversations(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),name TEXT NOT NULL,name_key TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','archived','trashed')),updated_at INTEGER NOT NULL,purge_at INTEGER,UNIQUE(user_id,id));
+CREATE UNIQUE INDEX conversation_active_names ON conversations(user_id,name_key) WHERE status='active';
+CREATE TABLE generations(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,conversation_id TEXT NOT NULL,input_json TEXT NOT NULL,request_key TEXT NOT NULL,request_hash TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',owner TEXT,deadline INTEGER,fence INTEGER NOT NULL DEFAULT 0,result_json TEXT,model TEXT,usage_json TEXT,error_code TEXT,selected INTEGER,sent INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,FOREIGN KEY(user_id,conversation_id) REFERENCES conversations(user_id,id),UNIQUE(user_id,request_key));
+CREATE INDEX generation_queue ON generations(status,created_at);
+CREATE TABLE messages(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,conversation_id TEXT NOT NULL,generation_id TEXT REFERENCES generations(id),role TEXT NOT NULL,content TEXT NOT NULL,created_at INTEGER NOT NULL,FOREIGN KEY(user_id,conversation_id) REFERENCES conversations(user_id,id));
+CREATE INDEX message_history ON messages(user_id,conversation_id,created_at);
+PRAGMA user_version = 2;
