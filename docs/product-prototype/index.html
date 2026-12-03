@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN" data-type="software" data-radius="sharp">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="description" content="依据 ChatReply 详细设计 V1.0 制作的页面审核稿，使用模拟数据展示页面、操作及状态。">
+  <meta name="theme-color" content="#f7f7f5">
+  <meta property="og:title" content="ChatReply · 沟通工作台">
+  <meta property="og:description" content="基于详细设计 V1.0 的本地 HTML 页面审核稿。">
+  <meta property="og:type" content="website">
+  <title>ChatReply · 沟通工作台</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="assets/lucide.min.js"></script>
+  <script defer src="data.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- Software / task workspace. Taste deal: card-pastels + epilogue.
+       Application layout replaces marketing heroes and scroll scenes. -->
+  <a class="skip-link" href="#main">跳到主要内容</a>
+  <div id="app"></div>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript>此交互原型需要启用 JavaScript。</noscript>
+</body>
+</html>
